@@ -1,7 +1,7 @@
 {
     "name": "se7enxweb/ezgmaplocation",
     "description": "Exponential Google Mapping Location solution within an extension",
-    "type": "ezpublish-legacy-extension",
+    "type": "exponential-extension",
     "license": "GPL-2.0-or-later",
     "authors": [
         {
@@ -11,7 +11,7 @@
     ],
     "minimum-stability": "dev",
     "require": {
-        "se7enxweb/ezpublish-legacy-installer": "*",
+        "se7enxweb/exponential-legacy-installer": "^2.2.6",
         "se7enxweb/expui": "~1.0.0"
     },
     "suggest": {
@@ -20,6 +20,7 @@
         "se7enxweb/ezdemo": "~6.0.0"
     },
     "extra": {
+        "exponential-extension-name": "ezgmaplocation",
         "ezpublish-legacy-extension-name": "ezgmaplocation"
     }
 }
