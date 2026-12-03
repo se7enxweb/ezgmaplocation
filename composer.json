@@ -20,6 +20,7 @@
         "se7enxweb/ezdemo": "~6.0.0"
     },
     "extra": {
+        "exponential": { "status": "supported" },
         "exponential-extension-name": "ezgmaplocation",
         "ezpublish-legacy-extension-name": "ezgmaplocation"
     }

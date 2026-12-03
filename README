@@ -93,3 +93,5 @@ Content Security Policy
 ---------------
 See doc/CSP.md (with the settings in doc/SETTINGS.md and the Google setup in
 doc/GOOGLE_SETUP.md). Without an ApiKey nothing from Google is loaded.
+
+**Official status:** Officially Supported for Exponential 6.
