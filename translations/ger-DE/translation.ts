@@ -69,6 +69,26 @@
         <translation>Ihr Standort konnte nicht ermittelt werden, Fehler: %error</translation>
     </message>
     <message>
+        <source>Map: drag the marker or click on the map to set the location.</source>
+        <translation>Karte: Markierung ziehen oder in die Karte klicken, um den Ort festzulegen.</translation>
+    </message>
+    <message>
+        <source>Showing the nearest match: %match</source>
+        <translation>Nächster Treffer: %match</translation>
+    </message>
+    <message>
+        <source>Location on the map</source>
+        <translation>Ort auf der Karte</translation>
+    </message>
+    <message>
+        <source>Searching for the address ...</source>
+        <translation>Adresse wird gesucht ...</translation>
+    </message>
+    <message>
+        <source>The address search is not available right now. Try again in a moment.</source>
+        <translation>Die Adresssuche ist gerade nicht verfügbar. Bitte gleich noch einmal versuchen.</translation>
+    </message>
+    <message>
         <source>Open in OpenStreetMap</source>
         <translation>In OpenStreetMap öffnen</translation>
     </message>

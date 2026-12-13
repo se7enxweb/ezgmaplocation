@@ -10,7 +10,7 @@
  *          the key URL-encoded, and only when a key is set; no maps.google.com, no protocol-relative address
  *  MK-03 - the script uses importLibrary, AdvancedMarkerElement with a Map ID and the classic Marker as the fallback,
  *          the promise form of the Geocoder; no eval, no new Function, no document.write, no YUI, no jQuery 1/2 calls
- *  MK-04 - without a key the script loads nothing: the map element is hidden, the OpenStreetMap link is there
+ *  MK-04 - the map element is hidden until the script draws it (no key with Provider=google: never), the OpenStreetMap link is there
  *  MK-05 - the INI declares ApiKey, MapId, ApiVersion, Language, Region
  *
  * Prints PASS/FAIL per check and a summary; the exit code is 1 on a failure.
@@ -61,7 +61,7 @@ mkCheck( strpos( $js, "importLibrary('maps')" ) !== false && strpos( $js, 'Advan
          'MK-03 importLibrary, AdvancedMarkerElement with the classic Marker as fallback, promise Geocoder, nothing forbidden' );
 
 $edit = $templates['design/standard/templates/content/datatype/edit/ezgmaplocation.tpl'];
-mkCheck( strpos( $edit, 'ezgml-osm-{$attribute.id}' ) !== false && strpos( $edit, "{if \$gml_key|eq( '' )} hidden=\"hidden\"{/if}{\$gml_attrs}" ) !== false
+mkCheck( strpos( $edit, 'ezgml-osm-{$attribute.id}' ) !== false && strpos( $edit, 'data-exp-gmaplocation="edit" hidden="hidden"' ) !== false
          && strpos( $templates['design/standard/templates/content/datatype/view/ezgmaplocation.tpl'], 'openstreetmap.org' ) !== false,
          'MK-04 without a key the map is hidden and the OpenStreetMap link is there' );
 

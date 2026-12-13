@@ -1,7 +1,25 @@
 Content Security Policy
 =======================
 
-Without `ApiKey` the pages load nothing from Google and a policy needs no change.
+Without `ApiKey` the pages load nothing from Google.
+
+OpenStreetMap provider
+----------------------
+
+Leaflet comes from the site itself (bundled by the ezjscore packer), and the address search goes to
+the site's own view `ezgmaplocation/geocode` (the site asks Nominatim, not the browser). The only
+other host is the tile server ([OSMSettings] TileURL), for images:
+
+```ini
+[ContentSecurityPolicy]
+AdditionalSources[]=img-src https://tile.openstreetmap.org
+```
+
+Leaflet positions its tiles and marker through the DOM (element.style), not with style attributes in
+the markup, so `style-src` needs no `'unsafe-inline'` for it.
+
+Google Maps
+-----------
 
 With a key the script `ezgmaplocation_map.js` adds one script element,
 `https://maps.googleapis.com/maps/api/js?key=...&v=weekly&loading=async`. The templates print no

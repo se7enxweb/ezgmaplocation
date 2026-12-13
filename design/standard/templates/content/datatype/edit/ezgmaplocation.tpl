@@ -7,40 +7,48 @@
 {def $latitude  = concat( $attribute.content.latitude, '' )|explode(',')|implode('.')
      $longitude = concat( $attribute.content.longitude, '' )|explode(',')|implode('.')}
 <div class="block">
-{def $gml_key = ezini( 'GMapSettings', 'ApiKey', 'ezgmaplocation.ini' )|trim
-     $gml_attrs = concat( ' data-ezgml-key="', $gml_key|wash, '" data-ezgml-map-id="', ezini( 'GMapSettings', 'MapId', 'ezgmaplocation.ini' )|trim|wash,
-                          '" data-ezgml-api-version="', ezini( 'GMapSettings', 'ApiVersion', 'ezgmaplocation.ini' )|trim|wash,
-                          '" data-ezgml-language="', ezini( 'GMapSettings', 'Language', 'ezgmaplocation.ini' )|trim|wash,
-                          '" data-ezgml-region="', ezini( 'GMapSettings', 'Region', 'ezgmaplocation.ini' )|trim|wash,
-                          '" data-ezgml-msg-map-error="', 'The map could not be loaded. Enter the latitude and longitude by hand.'|i18n( 'extension/ezgmaplocation/datatype' )|wash, '"' )}
+{* The provider: osm (Leaflet and the address search of ezgmaplocation/geocode, no key) or google (only with an
+   ApiKey; without one no map, the coordinate fields and an OpenStreetMap link). See doc/SETTINGS.md. *}
+{set-block variable=$gml_provider}{include uri='design:ezgmaplocation/provider.tpl'}{/set-block}
+{set $gml_provider = $gml_provider|trim}
+{def $gml_map = or( $gml_provider|eq( 'osm' ), ezini( 'GMapSettings', 'ApiKey', 'ezgmaplocation.ini' )|trim|ne( '' ) )}
 {run-once}
 {* expui (Exp.$ is jQuery 4) runs the map: no inline script. The Google Maps API is added by the script itself, and only
-   with an API key (see doc/SETTINGS.md); without one the coordinates and an OpenStreetMap link are shown. *}
+   with an API key; Leaflet is shipped with the extension (design/standard/javascript/leaflet, BSD-2-Clause). *}
+{if $gml_provider|eq( 'osm' )}
+{ezcss_require( array( 'leaflet/leaflet.css', 'ezgmaplocation.css' ) )}
+{ezscript_require( array( 'exp::core', 'leaflet/leaflet.js', 'ezgmaplocation_map.js' ) )}
+{else}
 {ezscript_require( array( 'exp::core', 'ezgmaplocation_map.js' ) )}
+{/if}
 {/run-once}
 
+{* The buttons and the map stay hidden until the script has set them up: without JavaScript the address, latitude and
+   longitude fields are the editor. *}
 <div class="element">
-
-
-    <input type="text" id="ezgml-address-{$attribute.id}" size="62" aria-label="{'Address'|i18n('extension/ezgmaplocation/datatype')|wash}" name="{$attribute_base}_data_gmaplocation_address_{$attribute.id}" value="{$attribute.content.address|wash}"/>
-    <input class="button" type="button" id="ezgml-address-button-{$attribute.id}" value="{'Find address'|i18n('extension/ezgmaplocation/datatype')|wash}"{if $gml_key|eq( '' )} hidden="hidden"{/if}/>
-    <input class="button-disabled" type="button" id="ezgml-restore-button-{$attribute.id}" value="{'Restore'|i18n('extension/ezgmaplocation/datatype')|wash}" disabled="disabled"{if $gml_key|eq( '' )} hidden="hidden"{/if} title="{'Restores location and address values to what it was on page load.'|i18n('extension/ezgmaplocation/datatype')|wash}" />
+    <label for="ezgml-address-{$attribute.id}">{'Address'|i18n('extension/ezgmaplocation/datatype')}:</label>
+    <input type="text" id="ezgml-address-{$attribute.id}" size="62" name="{$attribute_base}_data_gmaplocation_address_{$attribute.id}" value="{$attribute.content.address|wash}" autocomplete="street-address"/>
+    <input class="button" type="button" id="ezgml-address-button-{$attribute.id}" value="{'Find address'|i18n('extension/ezgmaplocation/datatype')|wash}" hidden="hidden"/>
+    <input class="button-disabled" type="button" id="ezgml-restore-button-{$attribute.id}" value="{'Restore'|i18n('extension/ezgmaplocation/datatype')|wash}" disabled="disabled" hidden="hidden" title="{'Restores location and address values to what it was on page load.'|i18n('extension/ezgmaplocation/datatype')|wash}" />
 
     <input id="ezgml_hidden_address_{$attribute.id}" type="hidden" name="ezgml_hidden_address_{$attribute.id}" value="{$attribute.content.address|wash}" disabled="disabled" />
     <input id="ezgml_hidden_latitude_{$attribute.id}" type="hidden" name="ezgml_hidden_latitude_{$attribute.id}" value="{$latitude}" disabled="disabled" />
     <input id="ezgml_hidden_longitude_{$attribute.id}" type="hidden" name="ezgml_hidden_longitude_{$attribute.id}" value="{$longitude}" disabled="disabled" />
-    <div id="ezgml-map-{$attribute.id}" class="ezgml-map ezgml-map-edit" data-exp-gmaplocation="edit"{if $gml_key|eq( '' )} hidden="hidden"{/if}{$gml_attrs} data-ezgml-base="{if ne( $attribute_base, 'ContentObjectAttribute' )}{$attribute_base|wash}-{/if}{$attribute.contentclassattribute_id}_{$attribute.contentclass_attribute_identifier|wash}" data-ezgml-msg-not-found="{'%address not found'|i18n( 'extension/ezgmaplocation/datatype' )|wash}" data-ezgml-msg-location-error="{'Could not get your location, error was: %error'|i18n( 'extension/ezgmaplocation/datatype' )|wash}"></div>
+    {if $gml_map}
+    <div id="ezgml-map-{$attribute.id}" class="ezgml-map ezgml-map-edit" data-exp-gmaplocation="edit" hidden="hidden"{include uri='design:ezgmaplocation/map_attributes.tpl' provider=$gml_provider} data-ezgml-base="{if ne( $attribute_base, 'ContentObjectAttribute' )}{$attribute_base|wash}-{/if}{$attribute.contentclassattribute_id}_{$attribute.contentclass_attribute_identifier|wash}" data-ezgml-msg-not-found="{'%address not found'|i18n( 'extension/ezgmaplocation/datatype' )|wash}" data-ezgml-msg-location-error="{'Could not get your location, error was: %error'|i18n( 'extension/ezgmaplocation/datatype' )|wash}"></div>
+    <p id="ezgml-status-{$attribute.id}" class="ezgml-status" role="status" aria-live="polite"></p>
+    {/if}
 </div>
 
 <div class="element">
   <div class="block">
     <label for="ezcoa-{if ne( $attribute_base, 'ContentObjectAttribute' )}{$attribute_base}-{/if}{$attribute.contentclassattribute_id}_{$attribute.contentclass_attribute_identifier}_latitude">{'Latitude'|i18n('extension/ezgmaplocation/datatype')}:</label>
-    <input id="ezcoa-{if ne( $attribute_base, 'ContentObjectAttribute' )}{$attribute_base}-{/if}{$attribute.contentclassattribute_id}_{$attribute.contentclass_attribute_identifier}_latitude" class="box ezcc-{$attribute.object.content_class.identifier} ezcca-{$attribute.object.content_class.identifier}_{$attribute.contentclass_attribute_identifier}" type="text" name="{$attribute_base}_data_gmaplocation_latitude_{$attribute.id}" value="{$latitude}" />
+    <input id="ezcoa-{if ne( $attribute_base, 'ContentObjectAttribute' )}{$attribute_base}-{/if}{$attribute.contentclassattribute_id}_{$attribute.contentclass_attribute_identifier}_latitude" class="box ezcc-{$attribute.object.content_class.identifier} ezcca-{$attribute.object.content_class.identifier}_{$attribute.contentclass_attribute_identifier}" type="text" inputmode="decimal" name="{$attribute_base}_data_gmaplocation_latitude_{$attribute.id}" value="{$latitude}" />
   </div>
-  
+
   <div class="block">
     <label for="ezcoa-{if ne( $attribute_base, 'ContentObjectAttribute' )}{$attribute_base}-{/if}{$attribute.contentclassattribute_id}_{$attribute.contentclass_attribute_identifier}_longitude">{'Longitude'|i18n('extension/ezgmaplocation/datatype')}:</label>
-    <input id="ezcoa-{if ne( $attribute_base, 'ContentObjectAttribute' )}{$attribute_base}-{/if}{$attribute.contentclassattribute_id}_{$attribute.contentclass_attribute_identifier}_longitude" class="box ezcc-{$attribute.object.content_class.identifier} ezcca-{$attribute.object.content_class.identifier}_{$attribute.contentclass_attribute_identifier}" type="text" name="{$attribute_base}_data_gmaplocation_longitude_{$attribute.id}" value="{$longitude}" />
+    <input id="ezcoa-{if ne( $attribute_base, 'ContentObjectAttribute' )}{$attribute_base}-{/if}{$attribute.contentclassattribute_id}_{$attribute.contentclass_attribute_identifier}_longitude" class="box ezcc-{$attribute.object.content_class.identifier} ezcca-{$attribute.object.content_class.identifier}_{$attribute.contentclass_attribute_identifier}" type="text" inputmode="decimal" name="{$attribute_base}_data_gmaplocation_longitude_{$attribute.id}" value="{$longitude}" />
   </div>
 
   <div class="block">
@@ -48,9 +56,10 @@
   </div>
 
   <div class="block">
-    <input class="button-disabled" type="button" id="ezgml-mylocation-button-{$attribute.id}" value="{'My current location'|i18n('extension/ezgmaplocation/datatype')|wash}" disabled="disabled"{if $gml_key|eq( '' )} hidden="hidden"{/if} title="{'Gets your current position if your browser support GeoLocation and you grant this website access to it! Most accurate if you have a built in gps in your Internet device! Also note that you might still have to type in address manually!'|i18n('extension/ezgmaplocation/datatype')|wash}" />
+    <input class="button-disabled" type="button" id="ezgml-mylocation-button-{$attribute.id}" value="{'My current location'|i18n('extension/ezgmaplocation/datatype')|wash}" disabled="disabled" hidden="hidden" title="{'Gets your current position if your browser support GeoLocation and you grant this website access to it! Most accurate if you have a built in gps in your Internet device! Also note that you might still have to type in address manually!'|i18n('extension/ezgmaplocation/datatype')|wash}" />
   </div>
 </div>
 
 <div class="break"></div>
 </div>
+{undef $gml_map $gml_provider}
