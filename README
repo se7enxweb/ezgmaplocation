@@ -21,10 +21,15 @@ eZ Publish installation.
 'Setup' tab in the eZ publish admin interface.
 And update the autoload array by clicking "Regenerate autoload arrays for extensions"
 
-4.) Add your Google Maps JavaScript API key to ezgmaplocation.ini [GMapSettings] ApiKey
+4.) Optional: add your Google Maps JavaScript API key to ezgmaplocation.ini [GMapSettings] ApiKey
 (settings/override/ezgmaplocation.ini.append.php, or per siteaccess). Without a key
-the edit form and the view load no Google script and show the coordinates without
-a map. (The old site.ini [SiteSettings] GMapsKey is not read.)
+the maps are drawn with OpenStreetMap (Leaflet, shipped with the extension) and
+addresses are found through Nominatim, no key needed ([GMapSettings] Provider and
+[OSMSettings], see doc/SETTINGS.md). (The old site.ini [SiteSettings] GMapsKey is not read.)
+
+Leaflet 1.9.4 (design/standard/javascript/leaflet, design/standard/stylesheets/leaflet)
+is (c) 2010-2023 Vladimir Agafonkin, (c) 2010-2011 CloudMade, under the BSD 2-Clause
+license; its LICENSE file is next to it.
 
 5.) Apply the ezgmaplocation table to your database with the included sql file:
 <eZP root>/extension/ezgmaplocation/sql/mysql/mysql.sql
@@ -92,6 +97,7 @@ results based on how close the nodes are to the given coordinates.
 Content Security Policy
 ---------------
 See doc/CSP.md (with the settings in doc/SETTINGS.md and the Google setup in
-doc/GOOGLE_SETUP.md). Without an ApiKey nothing from Google is loaded.
+doc/GOOGLE_SETUP.md). Without an ApiKey nothing from Google is loaded; the OpenStreetMap
+map needs img-src for its tile server.
 
 **Official status:** Officially Supported for Exponential 6.

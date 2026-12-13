@@ -17,3 +17,5 @@ jobs:
         run: find . -name '*.php' -not -name '*.ini.append.php' -not -name '*.ini.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l > /dev/null
       - name: composer validate
         run: composer validate --no-check-publish --no-check-lock
+      - name: File tests
+        run: for t in tests/*_test.php; do php "$t" || exit 1; done

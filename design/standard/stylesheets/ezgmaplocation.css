@@ -12,3 +12,9 @@
 .ezgml-map-edit { margin-top: 2px; }
 .ezgml-map[hidden], .ezgml-osm[hidden] { display: none; }
 .ezgml-map-error { margin: 2px 0; }
+
+/* The OpenStreetMap provider (Leaflet, design/standard/stylesheets/leaflet/leaflet.css): the status line of the
+   address search, and a visible focus ring on the map for the keyboard (arrows pan, + and - zoom). */
+.ezgml-status { margin: 2px 0; }
+.ezgml-status:empty { display: none; }
+.ezgml-map.leaflet-container:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

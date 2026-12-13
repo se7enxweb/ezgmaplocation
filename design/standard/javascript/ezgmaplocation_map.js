@@ -16,6 +16,14 @@
  * Map ID styling); without one the classic marker is the fallback. Without an API key no Google script is loaded:
  * the coordinate fields and an OpenStreetMap link remain (the template renders them), the map element stays hidden.
  * Addresses are found with the Geocoding library (google.maps.Geocoder, promise form).
+ *
+ * The OpenStreetMap provider (data-ezgml-provider="osm", the default without an API key) draws the map with Leaflet
+ * (window.L, shipped with the extension in design/standard/javascript/leaflet) from data-ezgml-tile-url and
+ * data-ezgml-attribution, and finds addresses through this site's ezgmaplocation/geocode view (data-ezgml-geocode-url),
+ * which asks Nominatim: the browser talks to the tile server and this site only. Searching an address moves the
+ * marker and fills latitude and longitude; dragging the marker or clicking the map fills them and looks up the
+ * address of the point. The map and its buttons are hidden in the markup and shown here, so a page without
+ * JavaScript keeps the plain fields.
  */
 (function (window, document) {
     'use strict';
@@ -69,7 +77,12 @@
     /** Reads the element's settings. */
     function settings($el) {
         var d = function (name) { return $el.attr('data-ezgml-' + name) || ''; };
-        return { key: d('key'), mapId: d('map-id'), language: d('language'), region: d('region'), version: d('api-version') };
+        return {
+            provider: d('provider') || 'google', key: d('key'), mapId: d('map-id'), language: d('language'),
+            region: d('region'), version: d('api-version'), tileUrl: d('tile-url'), attribution: d('attribution'),
+            maxZoom: parseInt(d('max-zoom'), 10) || 19, geocodeUrl: d('geocode-url'), label: d('label'),
+            markerLabel: d('marker-label')
+        };
     }
 
     function colorScheme() {
@@ -131,7 +144,9 @@
         var w = parseInt($el.attr('data-ezgml-width'), 10), h = parseInt($el.attr('data-ezgml-height'), 10);
         if (w > 0) { $el.css('width', w + 'px'); }
         if (h > 0) { $el.css('height', h + 'px'); }
+        if (opt.provider === 'osm') { initViewOsm($el, opt); return; }
         if (!opt.key) { return; } // the template shows the coordinates and the OpenStreetMap link
+        $el.prop('hidden', false);
         var la = parseFloat($el.attr('data-ezgml-lat')) || 0, lo = parseFloat($el.attr('data-ezgml-lng')) || 0;
         var has = !!(la || lo);
         var failed = function (reason) { mapFailed($el, $el.attr('data-ezgml-msg-map-error') || 'The map could not be loaded.', reason); };
@@ -168,7 +183,9 @@
         $lat.add($lng).on('input change', syncLink);
         syncLink();
 
+        if (opt.provider === 'osm') { initEditOsm($el, opt, { id: id, lat: $lat, lng: $lng, address: $address, find: $find, restore: $restore, here: $here, syncLink: syncLink, msg: msg }); return; }
         if (!opt.key) { return; } // no key: the fields and the OpenStreetMap link are the editor
+        $el.add($find).add($restore).add($here).prop('hidden', false);
 
         var failed = function (reason) { mapFailed($el, msg('map-error', 'The map could not be loaded.'), reason); };
         authListeners.push(failed);
@@ -244,6 +261,161 @@
                 $el.attr('data-ezgml-ready', '1');
             });
         }).catch(failed);
+    }
+
+    /* ---- OpenStreetMap: Leaflet and the address search of ezgmaplocation/geocode ---- */
+
+    // the standard admin marks a disabled button with the class button-disabled; other designs (Admin UI) only disable it
+    function enable($b) {
+        if ($b.hasClass('button-disabled')) { $b.removeClass('button-disabled').addClass('button'); }
+        return $b.prop('disabled', false);
+    }
+    function disable($b) {
+        if ($b.hasClass('button')) { $b.removeClass('button').addClass('button-disabled'); }
+        return $b.prop('disabled', true);
+    }
+
+    function osmMap($el, opt, center, zoom, draggable) {
+        var L = window.L;
+        $el.prop('hidden', false);
+        var map = L.map($el[0], { center: center, zoom: zoom, scrollWheelZoom: false, keyboard: true });
+        L.tileLayer(opt.tileUrl || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: opt.maxZoom, attribution: opt.attribution
+        }).addTo(map);
+        // the map pane is keyboard focusable (arrows pan, +/- zoom): give it a name
+        if (opt.label) { $(map.getContainer()).attr('aria-label', opt.label); }
+        var marker = L.marker(center, {
+            draggable: draggable, keyboard: draggable, title: opt.markerLabel || '', alt: opt.markerLabel || ''
+        }).addTo(map);
+        return { map: map, marker: marker };
+    }
+
+    /** GET on the geocode view: resolves with its JSON, rejects on an error status. */
+    function geocode(opt, params) {
+        var query = Object.keys(params).map(function (k) {
+            return encodeURIComponent(k) + '=' + encodeURIComponent(params[k]);
+        }).join('&');
+        var url = opt.geocodeUrl + (opt.geocodeUrl.indexOf('?') === -1 ? '?' : '&') + query;
+        return window.fetch(url, { credentials: 'same-origin', headers: { Accept: 'application/json' } }).then(function (r) {
+            if (!r.ok) { throw new Error('ezgmaplocation/geocode answered ' + r.status); }
+            return r.json();
+        });
+    }
+
+    function initViewOsm($el, opt) {
+        if (!window.L) { return; } // Leaflet missing: the coordinates and the OpenStreetMap link remain
+        var la = parseFloat($el.attr('data-ezgml-lat')), lo = parseFloat($el.attr('data-ezgml-lng'));
+        if (!isFinite(la) || !isFinite(lo)) { return; }
+        try {
+            var m = osmMap($el, opt, [la, lo], (la || lo) ? 15 : 1, false);
+            m.map.dragging.enable();
+            $el.attr('data-ezgml-ready', '1');
+        } catch (e) {
+            mapFailed($el, $el.attr('data-ezgml-msg-map-error') || 'The map could not be loaded.', e);
+        }
+    }
+
+    function initEditOsm($el, opt, f) {
+        if (!window.L || !window.fetch) { return; } // the plain fields stay the editor
+        var $status = $('#ezgml-status-' + f.id);
+        var status = function (text) { $status.text(text || ''); };
+        var la = parseFloat(f.lat.val()), lo = parseFloat(f.lng.val());
+        var has = isFinite(la) && isFinite(lo) && (la || lo);
+        var start = has ? [la, lo] : [0, 0];
+        var m;
+        try {
+            m = osmMap($el, opt, start, has ? 15 : 1, true);
+        } catch (e) {
+            mapFailed($el, f.msg('map-error', 'The map could not be loaded.'), e);
+            return;
+        }
+        var round = function (v) { return Math.round(v * 1000000) / 1000000; };
+        var asked = 0; // only the newest reverse lookup may fill the address
+
+        function update(point) {
+            f.lat.val(round(point.lat));
+            f.lng.val(round(point.lng));
+            enable(f.restore);
+            f.syncLink();
+        }
+        function place(point, zoom) {
+            m.marker.setLatLng(point);
+            if (zoom) { m.map.setView(point, zoom); } else { m.map.panTo(point); }
+        }
+        function reverse(point) {
+            var mine = ++asked;
+            status(f.msg('searching', 'Searching for the address ...'));
+            geocode(opt, { lat: round(point.lat), lng: round(point.lng) }).then(function (r) {
+                if (mine !== asked) { return; }
+                if (r && r.found) { f.address.val(r.address); status(r.address); } else { f.address.val(''); status(''); }
+            }).catch(function () {
+                if (mine === asked) { status(f.msg('unavailable', 'The address search is not available right now. Try again in a moment.')); }
+            });
+        }
+        function moved(point) { update(point); reverse(point); }
+
+        m.marker.on('dragend', function () { var p = m.marker.getLatLng(); moved({ lat: p.lat, lng: p.lng }); });
+        m.map.on('click', function (event) { place(event.latlng); moved({ lat: event.latlng.lat, lng: event.latlng.lng }); });
+        // the coordinates typed by hand move the marker
+        f.lat.add(f.lng).on('change.ezgml', function () {
+            var tl = parseFloat(f.lat.val()), tn = parseFloat(f.lng.val());
+            if (isFinite(tl) && isFinite(tn) && Math.abs(tl) <= 90 && Math.abs(tn) <= 180) { place({ lat: tl, lng: tn }); }
+        });
+
+        function find() {
+            var address = String(f.address.val()).trim();
+            if (!address) { return; }
+            asked++;
+            status(f.msg('searching', 'Searching for the address ...'));
+            f.find.prop('disabled', true);
+            geocode(opt, { q: address }).then(function (r) {
+                if (r && r.found) {
+                    var point = { lat: r.lat, lng: r.lng };
+                    place(point, 15);
+                    update(point);
+                    // the typed address stays in the field; a hit from a simpler form of it is named as such
+                    status(r.approximate ? f.msg('nearest', 'Showing the nearest match: %match').replace('%match', r.match || r.address) : r.address);
+                } else {
+                    status(f.msg('not-found', '%address not found').replace('%address', address));
+                }
+            }).catch(function () {
+                status(f.msg('unavailable', 'The address search is not available right now. Try again in a moment.'));
+            }).then(function () { f.find.prop('disabled', false); });
+        }
+        f.find.prop('hidden', false).prop('disabled', false).off('click.ezgml').on('click.ezgml', function (e) { e.preventDefault(); find(); });
+        // Enter in the address field searches instead of sending the whole edit form
+        f.address.off('keydown.ezgml').on('keydown.ezgml', function (e) {
+            if (e.key === 'Enter') { e.preventDefault(); find(); }
+        });
+
+        f.restore.prop('hidden', false).off('click.ezgml').on('click.ezgml', function (e) {
+            e.preventDefault();
+            asked++;
+            f.lat.val($('#ezgml_hidden_latitude_' + f.id).val());
+            f.lng.val($('#ezgml_hidden_longitude_' + f.id).val());
+            f.address.val($('#ezgml_hidden_address_' + f.id).val());
+            var rl = parseFloat(f.lat.val()), ro = parseFloat(f.lng.val());
+            if (isFinite(rl) && isFinite(ro) && (rl || ro)) { place({ lat: rl, lng: ro }); }
+            disable(f.restore);
+            f.syncLink();
+            status('');
+        });
+
+        if (navigator.geolocation) {
+            enable(f.here.prop('hidden', false)).off('click.ezgml').on('click.ezgml', function (e) {
+                e.preventDefault();
+                navigator.geolocation.getCurrentPosition(function (position) {
+                    var point = { lat: position.coords.latitude, lng: position.coords.longitude };
+                    place(point, 15);
+                    moved(point);
+                }, function (err) {
+                    status(f.msg('location-error', 'Could not get your location, error was: %error').replace('%error', err.message));
+                });
+            });
+        }
+        // Leaflet measures its container when it starts: measure again once the page has its final layout
+        window.setTimeout(function () { m.map.invalidateSize(); }, 0);
+        $el.attr('data-ezgml-ready', '1');
     }
 
     Exp.register('gmaplocation', function ($el, options) {
